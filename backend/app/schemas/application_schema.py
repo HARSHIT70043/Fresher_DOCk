@@ -2,7 +2,15 @@ from datetime import datetime
 from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
-ApplicationStatus = Literal["saved", "applied", "interviewing", "offer", "rejected"]
+ApplicationStatus = Literal[
+    "saved",
+    "applied",
+    "under_review",
+    "assessment",
+    "interviewing",
+    "offer",
+    "rejected",
+]
 
 
 class ApplicationCreateRequest(BaseModel):

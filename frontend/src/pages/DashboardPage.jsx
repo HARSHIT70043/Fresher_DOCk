@@ -2,45 +2,78 @@ import { useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
 import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Line,
-  LineChart,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
-import { ArrowRight, Award, Briefcase, FileText, Kanban, Mic, Search } from 'lucide-react';
-import { fetchResumes, fetchAnalyses } from '../store/resumeSlice';
+  ArrowRight,
+  Bookmark,
+  Briefcase,
+  ExternalLink,
+  FileText,
+  Mic,
+  Search,
+} from 'lucide-react';
+import { fetchResumes } from '../store/resumeSlice';
 import { fetchApplications } from '../store/applicationSlice';
 import { fetchInterviewHistory } from '../store/interviewSlice';
+import { discoverLiveJobs, fetchJobs } from '../store/jobSlice';
 
-const STATUS_COLORS = {
-  saved: '#94a3b8',
-  applied: '#6366f1',
-  interviewing: '#f59e0b',
-  offer: '#10b981',
-  rejected: '#ef4444',
+function getGreeting() {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
+function computeResumeCompleteness(resumes) {
+  if (!resumes || resumes.length === 0) return 0;
+  const r = resumes[0];
+  let score = 20; // base resume created
+  if (r.personal_summary) score += 15;
+  if ((r.technical_skills || []).length > 0) score += 20;
+  if ((r.projects || []).length > 0) score += 20;
+  if ((r.experience || []).length > 0 || (r.education || []).length > 0) score += 15;
+  if (r.indexed_chunk_count > 0) score += 10;
+  return Math.min(100, score);
+}
+
+const STATUS_BADGE = {
+  saved: 'border-[#262626] bg-[#1A1A1A] text-[#A1A1AA]',
+  applied: 'border-[#262626] bg-[#1A1A1A] text-[#F5F5F5]',
+  under_review: 'border-amber-500/30 bg-amber-500/10 text-amber-300',
+  assessment: 'border-sky-500/30 bg-sky-500/10 text-sky-300',
+  interviewing: 'border-[#D4FF72]/40 bg-[#D4FF72]/10 text-[#D4FF72]',
+  offer: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300',
+  rejected: 'border-rose-500/30 bg-rose-500/10 text-rose-300',
+};
+
+const STATUS_LABELS = {
+  saved: 'Saved',
+  applied: 'Applied',
+  under_review: 'Under Review',
+  assessment: 'Assessment',
+  interviewing: 'Interview',
+  offer: 'Offer',
+  rejected: 'Rejected',
 };
 
 export default function DashboardPage() {
   const dispatch = useDispatch();
   const { user } = useSelector((state) => state.auth);
-  const { items: resumes, analyses } = useSelector((state) => state.resumes);
+  const { items: resumes } = useSelector((state) => state.resumes);
   const { items: applications } = useSelector((state) => state.applications);
   const { sessionHistory } = useSelector((state) => state.interview);
+  const { items: customJobs, discovered } = useSelector((state) => state.jobs);
 
   useEffect(() => {
     dispatch(fetchResumes());
-    dispatch(fetchAnalyses());
     dispatch(fetchApplications());
     dispatch(fetchInterviewHistory());
-  }, [dispatch]);
+    dispatch(fetchJobs(''));
+    dispatch(discoverLiveJobs({ q: user?.target_role || 'software', page: 1, limit: 5 }));
+  }, [dispatch, user?.target_role]);
+
+  const savedJobs = applications.filter((a) => a.status === 'saved');
+  const submittedApps = applications.filter((a) => a.status !== 'saved');
+  const scheduledInterviews = applications.filter((a) => a.status === 'interviewing');
+  const resumeCompletion = computeResumeCompleteness(resumes);
 
   const completedInterviews = sessionHistory.filter((s) => s.status === 'completed');
   const avgInterviewScore = completedInterviews.length
@@ -50,228 +83,340 @@ export default function DashboardPage() {
       ).toFixed(1)
     : '0.0';
 
-  const statusCounts = ['saved', 'applied', 'interviewing', 'offer', 'rejected'].map(
-    (status) => ({
-      name: status.charAt(0).toUpperCase() + status.slice(1),
-      value: applications.filter((a) => a.status === status).length,
-      color: STATUS_COLORS[status],
-    })
-  );
-
-  const interviewTrend = [...completedInterviews]
-    .slice(0, 8)
-    .reverse()
-    .map((s, idx) => ({
-      name: `Session ${idx + 1}`,
-      score: Number(s.overall_score || 0),
-      role: s.target_role,
-    }));
-
-  const atsChartData = [...analyses]
-    .slice(0, 6)
-    .reverse()
-    .map((a) => ({
-      name: a.job_title.slice(0, 18),
-      match: a.match_score,
-    }));
+  const recommendedFeed =
+    (discovered.items || []).length > 0 ? discovered.items.slice(0, 4) : customJobs.slice(0, 4);
 
   return (
     <div className="space-y-6">
-      {/* Hero Banner with Job Seeker Illustration */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-indigo-950 via-indigo-900 to-slate-900 p-6 text-white shadow-lg sm:p-8">
-        <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-3">
-          <div className="space-y-4 lg:col-span-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-indigo-200 backdrop-blur">
-              Career Command Center • {user?.target_role || 'Job Seeker Mode'}
-            </span>
-            <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
-              Welcome back, {user?.name || 'Candidate'}
-            </h1>
-            <p className="max-w-xl text-sm leading-relaxed text-indigo-100">
-              Your complete job search workspace: craft tailored resumes, analyze job descriptions, track every application, and sharpen your answers with RAG-powered AI mock interviews.
-            </p>
-            <div className="flex flex-wrap gap-2.5 pt-1">
+      {/* Header & Quick Access */}
+      <div className="flex flex-col justify-between gap-4 border-b border-[#262626] pb-5 sm:flex-row sm:items-end">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight text-[#F5F5F5] sm:text-2xl">
+            {getGreeting()}, {user?.name || 'Candidate'}
+          </h1>
+          <p className="mt-1 text-[13px] text-[#858585]">
+            Here&apos;s your career activity at a glance.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <Link
+            to="/jobs"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#262626] bg-[#141414] px-3 py-1.5 text-xs font-medium text-[#F5F5F5] transition hover:border-[#363636] hover:bg-[#1A1A1A]"
+          >
+            <Search className="h-3.5 w-3.5 text-[#D4FF72]" />
+            Find Jobs
+          </Link>
+          <Link
+            to="/interviews"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#262626] bg-[#141414] px-3 py-1.5 text-xs font-medium text-[#F5F5F5] transition hover:border-[#363636] hover:bg-[#1A1A1A]"
+          >
+            <Mic className="h-3.5 w-3.5 text-[#D4FF72]" />
+            Practice Interview
+          </Link>
+          <Link
+            to="/resumes"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#D4FF72] px-3 py-1.5 text-xs font-semibold text-[#090909] transition hover:bg-[#c5f55b]"
+          >
+            <FileText className="h-3.5 w-3.5" />
+            Build Resume
+          </Link>
+        </div>
+      </div>
+
+      {/* Compact Metrics Row */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="rounded-xl border border-[#262626] bg-[#141414] p-4">
+          <div className="flex items-center justify-between text-xs text-[#858585]">
+            <span>Applications Submitted</span>
+            <Briefcase className="h-3.5 w-3.5" />
+          </div>
+          <p className="mt-2 font-mono text-2xl font-semibold text-[#F5F5F5]">
+            {submittedApps.length}
+          </p>
+          <p className="mt-1 text-[11px] text-[#858585]">
+            {applications.length} total tracked
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-[#262626] bg-[#141414] p-4">
+          <div className="flex items-center justify-between text-xs text-[#858585]">
+            <span>Interviews Scheduled</span>
+            <Mic className="h-3.5 w-3.5" />
+          </div>
+          <p className="mt-2 font-mono text-2xl font-semibold text-[#F5F5F5]">
+            {scheduledInterviews.length}
+          </p>
+          <p className="mt-1 text-[11px] text-[#858585]">
+            {sessionHistory.length} mock sessions logged
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-[#262626] bg-[#141414] p-4">
+          <div className="flex items-center justify-between text-xs text-[#858585]">
+            <span>Saved Jobs</span>
+            <Bookmark className="h-3.5 w-3.5" />
+          </div>
+          <p className="mt-2 font-mono text-2xl font-semibold text-[#F5F5F5]">
+            {savedJobs.length}
+          </p>
+          <Link
+            to="/saved-jobs"
+            className="mt-1 inline-flex items-center gap-1 text-[11px] text-[#A1A1AA] hover:text-[#D4FF72]"
+          >
+            Review saved list
+            <ArrowRight className="h-3 w-3" />
+          </Link>
+        </div>
+
+        <div className="rounded-xl border border-[#262626] bg-[#141414] p-4">
+          <div className="flex items-center justify-between text-xs text-[#858585]">
+            <span>Resume Completion</span>
+            <span className="font-mono text-[#D4FF72]">{resumeCompletion}%</span>
+          </div>
+          <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[#262626]">
+            <div
+              className="animate-progress-enter h-full rounded-full bg-[#D4FF72]"
+              style={{ width: `${resumeCompletion}%` }}
+            />
+          </div>
+          <p className="mt-2 text-[11px] text-[#858585]">
+            {resumes.length > 0
+              ? `${resumes.length} resume${resumes.length > 1 ? 's' : ''} in workspace`
+              : 'Create your first resume'}
+          </p>
+        </div>
+      </div>
+
+      {/* Main Two-Column Grid */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        {/* Recommended & Recently Added Jobs */}
+        <div className="rounded-xl border border-[#262626] bg-[#141414] lg:col-span-7">
+          <div className="flex items-center justify-between border-b border-[#262626] px-4 py-3">
+            <h2 className="text-sm font-semibold text-[#F5F5F5]">
+              Recommended &amp; Recent Opportunities
+            </h2>
+            <Link
+              to="/jobs"
+              className="inline-flex items-center gap-1 text-xs font-medium text-[#A1A1AA] hover:text-[#D4FF72]"
+            >
+              View all <ArrowRight className="h-3 w-3" />
+            </Link>
+          </div>
+
+          {recommendedFeed.length === 0 ? (
+            <div className="p-6 text-center text-xs text-[#858585]">
+              Loading live opportunities...
+            </div>
+          ) : (
+            <div className="divide-y divide-[#262626]">
+              {recommendedFeed.map((job) => (
+                <div
+                  key={job.id}
+                  className="flex items-center justify-between gap-3 px-4 py-3 transition hover:bg-[#181818]"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#262626] bg-[#1B1B1B] font-mono text-xs font-semibold text-[#F5F5F5]">
+                      {(job.company || 'J').charAt(0).toUpperCase()}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-[13px] font-medium text-[#F5F5F5]">
+                        {job.title}
+                      </p>
+                      <p className="truncate text-xs text-[#858585]">
+                        {job.company} · {job.location}
+                        {job.salary_range ? ` · ${job.salary_range}` : ''}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className="hidden rounded border border-[#262626] bg-[#111111] px-2 py-0.5 text-[11px] text-[#A1A1AA] sm:inline-block">
+                      {job.source || job.job_type}
+                    </span>
+                    {job.apply_url ? (
+                      <a
+                        href={job.apply_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-md border border-[#262626] bg-[#1A1A1A] px-2.5 py-1 text-xs font-medium text-[#F5F5F5] hover:border-[#363636]"
+                      >
+                        Apply <ExternalLink className="h-3 w-3" />
+                      </a>
+                    ) : (
+                      <Link
+                        to="/jobs"
+                        className="rounded-md border border-[#262626] bg-[#1A1A1A] px-2.5 py-1 text-xs font-medium text-[#F5F5F5]"
+                      >
+                        View
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Interview Preparation Progress + Upcoming */}
+        <div className="space-y-5 lg:col-span-5">
+          <div className="rounded-xl border border-[#262626] bg-[#141414]">
+            <div className="flex items-center justify-between border-b border-[#262626] px-4 py-3">
+              <h2 className="text-sm font-semibold text-[#F5F5F5]">
+                Interview Preparation Progress
+              </h2>
               <Link
                 to="/interviews"
-                className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-indigo-950 shadow transition hover:bg-indigo-50"
+                className="text-xs font-medium text-[#D4FF72] hover:underline"
               >
-                <Mic className="h-4 w-4 text-indigo-600" />
-                Start Mock Interview
-                <ArrowRight className="h-4 w-4" />
+                New session
               </Link>
-              <Link
-                to="/jobs"
-                className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/20"
-              >
-                <Search className="h-4 w-4" />
-                Discover Jobs
-              </Link>
-              <Link
-                to="/resumes"
-                className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/20"
-              >
-                <FileText className="h-4 w-4" />
-                Build Resume
-              </Link>
-              <Link
-                to="/applications"
-                className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/20"
-              >
-                <Kanban className="h-4 w-4" />
-                Track Pipeline
-              </Link>
+            </div>
+            <div className="p-4">
+              <div className="flex items-baseline justify-between">
+                <div>
+                  <p className="text-xs text-[#858585]">Average Score</p>
+                  <p className="mt-1 font-mono text-2xl font-semibold text-[#F5F5F5]">
+                    {avgInterviewScore}
+                    <span className="text-xs font-normal text-[#858585]"> / 10</span>
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-xs text-[#858585]">Completed</p>
+                  <p className="mt-1 font-mono text-lg font-semibold text-[#F5F5F5]">
+                    {completedInterviews.length}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-4 space-y-2 border-t border-[#262626] pt-3">
+                {sessionHistory.length === 0 ? (
+                  <p className="text-xs text-[#858585]">
+                    No mock interviews completed yet. Start a Technical, HR, or Resume session.
+                  </p>
+                ) : (
+                  sessionHistory.slice(0, 3).map((s) => (
+                    <div
+                      key={s.id}
+                      className="flex items-center justify-between text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-[#F5F5F5]">
+                          {s.target_role}
+                        </p>
+                        <p className="capitalize text-[11px] text-[#858585]">
+                          {s.mode?.replace('_', ' ')} · {s.difficulty}
+                        </p>
+                      </div>
+                      <Link
+                        to={
+                          s.status === 'completed'
+                            ? `/interviews/report/${s.id}`
+                            : `/interviews/room/${s.id}`
+                        }
+                        className="shrink-0 font-mono text-xs text-[#D4FF72] hover:underline"
+                      >
+                        {s.status === 'completed'
+                          ? `${Number(s.overall_score || 0).toFixed(1)}/10`
+                          : 'Resume'}
+                      </Link>
+                    </div>
+                  ))
+                )}
+              </div>
             </div>
           </div>
 
-          <div className="hidden justify-end lg:flex">
-            <div className="overflow-hidden rounded-2xl border border-white/15 bg-white/95 p-1.5 shadow-2xl">
-              <img
-                src="/images/job-seeker-hero.png"
-                alt="Candidate discovering jobs and reviewing resume matches"
-                className="h-44 w-72 rounded-xl object-cover"
-              />
+          {/* Saved Opportunities Snapshot */}
+          <div className="rounded-xl border border-[#262626] bg-[#141414]">
+            <div className="flex items-center justify-between border-b border-[#262626] px-4 py-3">
+              <h2 className="text-sm font-semibold text-[#F5F5F5]">Saved Opportunities</h2>
+              <Link
+                to="/saved-jobs"
+                className="text-xs font-medium text-[#A1A1AA] hover:text-[#F5F5F5]"
+              >
+                Manage
+              </Link>
             </div>
+            {savedJobs.length === 0 ? (
+              <div className="p-4 text-xs text-[#858585]">
+                No saved jobs yet. Bookmark listings from Job Discovery.
+              </div>
+            ) : (
+              <div className="divide-y divide-[#262626]">
+                {savedJobs.slice(0, 3).map((job) => (
+                  <div key={job.id} className="flex items-center justify-between px-4 py-2.5">
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-medium text-[#F5F5F5]">{job.role}</p>
+                      <p className="truncate text-[11px] text-[#858585]">{job.company}</p>
+                    </div>
+                    <span className="font-mono text-[11px] text-[#858585]">
+                      {job.applied_date}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:shadow-md">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-slate-500">Resumes Built</span>
-            <div className="rounded-xl bg-indigo-50 p-2 text-indigo-600">
-              <FileText className="h-5 w-5" />
-            </div>
-          </div>
-          <p className="mt-2 text-3xl font-bold text-slate-900">{resumes.length}</p>
-          <p className="mt-1 text-xs text-slate-500">
-            {resumes.filter((r) => r.indexed_chunk_count > 0).length} indexed in Pinecone
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:shadow-md">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-slate-500">Tracked Applications</span>
-            <div className="rounded-xl bg-amber-50 p-2 text-amber-600">
-              <Briefcase className="h-5 w-5" />
-            </div>
-          </div>
-          <p className="mt-2 text-3xl font-bold text-slate-900">{applications.length}</p>
-          <p className="mt-1 text-xs text-slate-500">
-            {applications.filter((a) => a.status === 'interviewing').length} active interviews
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:shadow-md">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-slate-500">Mock Interviews</span>
-            <div className="rounded-xl bg-emerald-50 p-2 text-emerald-600">
-              <Mic className="h-5 w-5" />
-            </div>
-          </div>
-          <p className="mt-2 text-3xl font-bold text-slate-900">{sessionHistory.length}</p>
-          <p className="mt-1 text-xs text-slate-500">
-            {completedInterviews.length} completed sessions
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:shadow-md">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-slate-500">Avg Interview Score</span>
-            <div className="rounded-xl bg-purple-50 p-2 text-purple-600">
-              <Award className="h-5 w-5" />
-            </div>
-          </div>
-          <p className="mt-2 text-3xl font-bold text-slate-900">
-            {avgInterviewScore}
-            <span className="text-base font-normal text-slate-400"> / 10</span>
-          </p>
-          <p className="mt-1 text-xs text-slate-500">Across completed evaluations</p>
-        </div>
-      </div>
-
-      {/* Charts */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="mb-4 text-base font-semibold text-slate-900">
-            Mock Interview Score Progression
+      {/* Application Activity & Upcoming Interviews Table */}
+      <div className="rounded-xl border border-[#262626] bg-[#141414]">
+        <div className="flex items-center justify-between border-b border-[#262626] px-4 py-3">
+          <h2 className="text-sm font-semibold text-[#F5F5F5]">
+            Recent Application Activity
           </h2>
-          {interviewTrend.length === 0 ? (
-            <div className="flex h-60 items-center justify-center text-sm text-slate-400">
-              Complete a mock interview to see score trends.
-            </div>
-          ) : (
-            <ResponsiveContainer width="100%" height={240}>
-              <LineChart data={interviewTrend}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="name" tick={{ fontSize: 12 }} />
-                <YAxis domain={[0, 10]} tick={{ fontSize: 12 }} />
-                <Tooltip />
-                <Line
-                  type="monotone"
-                  dataKey="score"
-                  stroke="#4f46e5"
-                  strokeWidth={3}
-                  dot={{ r: 4 }}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          )}
+          <Link
+            to="/applications"
+            className="inline-flex items-center gap-1 text-xs font-medium text-[#A1A1AA] hover:text-[#D4FF72]"
+          >
+            Open Tracker <ArrowRight className="h-3 w-3" />
+          </Link>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="mb-4 text-base font-semibold text-slate-900">
-            Application Pipeline Breakdown
-          </h2>
-          {applications.length === 0 ? (
-            <div className="flex h-60 items-center justify-center text-sm text-slate-400">
-              Add job applications to visualize your pipeline.
-            </div>
-          ) : (
-            <ResponsiveContainer width="100%" height={240}>
-              <PieChart>
-                <Pie
-                  data={statusCounts.filter((s) => s.value > 0)}
-                  dataKey="value"
-                  nameKey="name"
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={55}
-                  outerRadius={85}
-                  paddingAngle={4}
-                >
-                  {statusCounts
-                    .filter((s) => s.value > 0)
-                    .map((entry) => (
-                      <Cell key={entry.name} fill={entry.color} />
-                    ))}
-                </Pie>
-                <Tooltip />
-              </PieChart>
-            </ResponsiveContainer>
-          )}
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-2">
-          <h2 className="mb-4 text-base font-semibold text-slate-900">
-            Recent ATS Resume Match Scores
-          </h2>
-          {atsChartData.length === 0 ? (
-            <div className="flex h-48 items-center justify-center text-sm text-slate-400">
-              Run an AI Resume Analysis against a Job Description to see match scores.
-            </div>
-          ) : (
-            <ResponsiveContainer width="100%" height={220}>
-              <BarChart data={atsChartData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="name" tick={{ fontSize: 12 }} />
-                <YAxis domain={[0, 100]} tick={{ fontSize: 12 }} />
-                <Tooltip />
-                <Bar dataKey="match" fill="#10b981" radius={[8, 8, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          )}
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-[#262626] bg-[#111111] text-[11px] font-medium uppercase tracking-wider text-[#858585]">
+              <tr>
+                <th className="px-4 py-2.5">Company</th>
+                <th className="px-4 py-2.5">Position</th>
+                <th className="px-4 py-2.5">Status</th>
+                <th className="px-4 py-2.5">Date</th>
+                <th className="px-4 py-2.5">Notes</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#262626]">
+              {applications.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-6 text-center text-[#858585]">
+                    No application activity yet. Start tracking from Job Discovery or Application Tracker.
+                  </td>
+                </tr>
+              ) : (
+                applications.slice(0, 6).map((app) => (
+                  <tr key={app.id} className="hover:bg-[#181818]">
+                    <td className="px-4 py-3 font-medium text-[#F5F5F5]">{app.company}</td>
+                    <td className="px-4 py-3 text-[#A1A1AA]">{app.role}</td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`inline-block rounded-md border px-2 py-0.5 text-[11px] font-medium ${
+                          STATUS_BADGE[app.status] || STATUS_BADGE.applied
+                        }`}
+                      >
+                        {STATUS_LABELS[app.status] || app.status}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 font-mono text-[#858585]">
+                      {app.applied_date || '—'}
+                    </td>
+                    <td className="max-w-xs truncate px-4 py-3 text-[#858585]">
+                      {app.notes || '—'}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>

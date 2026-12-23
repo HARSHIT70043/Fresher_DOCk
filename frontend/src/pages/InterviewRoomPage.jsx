@@ -11,7 +11,6 @@ import {
   Pause,
   Play,
   Send,
-  Sparkles,
   Volume2,
 } from 'lucide-react';
 import {
@@ -101,7 +100,7 @@ export default function InterviewRoomPage() {
         micSessionRef.current = null;
       }
     } catch {
-      // Ignore cleanup errors
+      // ignore cleanup errors
     }
     setIsRecording(false);
     setRecordingSeconds(0);
@@ -115,7 +114,6 @@ export default function InterviewRoomPage() {
     return () => clearInterval(id);
   }, [isRecording]);
 
-  // Cleanup speech synthesis and microphone on unmount
   useEffect(() => {
     return () => {
       if (speechSynthesisSupported) {
@@ -125,7 +123,6 @@ export default function InterviewRoomPage() {
     };
   }, [speechSynthesisSupported]);
 
-  // Stop speech when question changes
   useEffect(() => {
     if (speechSynthesisSupported) {
       window.speechSynthesis.cancel();
@@ -142,7 +139,7 @@ export default function InterviewRoomPage() {
 
   const toggleVoiceInput = async () => {
     if (!micSupported) {
-      setVoiceNotice('Voice recording is not supported in this browser. You can type normally.');
+      setVoiceNotice('Voice recording is not supported in this browser. Continue typing below.');
       return;
     }
 
@@ -155,7 +152,7 @@ export default function InterviewRoomPage() {
         const result = await micSessionRef.current.stop();
         micSessionRef.current = null;
         if (!result || !result.blob || result.blob.size < 256) {
-          setVoiceNotice('Recording was too short. Please speak for at least 1 second.');
+          setVoiceNotice('Recording was too short. Speak for at least 1 second.');
           return;
         }
         const res = await interviewService.transcribeAudio(result.blob, result.filename);
@@ -163,16 +160,11 @@ export default function InterviewRoomPage() {
           setAnswerText((prev) => (prev ? `${prev.trim()} ${res.text}` : res.text));
           setInputMode('voice');
         } else {
-          setVoiceNotice(
-            'No speech recognized. Try choosing another microphone in the selector or speak closer.'
-          );
+          setVoiceNotice('No speech recognized. Check your microphone selection or type.');
         }
       } catch (err) {
         setVoiceNotice(
-          extractErrorMessage(
-            err,
-            'Voice transcription failed. You can edit or type your answer normally.'
-          )
+          extractErrorMessage(err, 'Transcription failed. You can type your answer normally.')
         );
       } finally {
         setTranscribing(false);
@@ -188,16 +180,12 @@ export default function InterviewRoomPage() {
         onLevel: setMicLevel,
       });
       setIsRecording(true);
-      // Refresh labeled mic list after permission grant
       listAudioInputDevices().then((devs) => {
         if (devs.length > 0) setMicDevices(devs);
       });
     } catch (err) {
       setVoiceNotice(
-        extractErrorMessage(
-          err,
-          'Microphone permission denied or unavailable. Continue using text input.'
-        )
+        extractErrorMessage(err, 'Microphone unavailable. Continue using text input.')
       );
       setIsRecording(false);
     }
@@ -266,15 +254,15 @@ export default function InterviewRoomPage() {
 
   if (loading && !activeSession) {
     return (
-      <div className="flex h-96 items-center justify-center text-sm text-slate-600">
-        Loading your AI Interview Room...
+      <div className="flex h-80 items-center justify-center text-xs text-[#858585]">
+        Loading interview session...
       </div>
     );
   }
 
   if (!activeSession) {
     return (
-      <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">
+      <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-5 text-xs text-rose-300">
         {error || 'Interview session could not be loaded.'}
       </div>
     );
@@ -289,104 +277,94 @@ export default function InterviewRoomPage() {
   const timeExceeded = timer.elapsedSeconds >= durationSeconds;
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-      {/* LEFT / MAIN SECTION */}
-      <div className="space-y-5 lg:col-span-2">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      {/* Main Distraction-Free Interview Panel */}
+      <div className="space-y-4 lg:col-span-8">
         {error && (
-          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-300">
             {error}
           </div>
         )}
 
         {timeExceeded && (
-          <div className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-900">
+          <div className="flex items-center justify-between rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs text-amber-300">
             <span>
-              Your planned {activeSession.duration_minutes}-minute duration has elapsed. You may wrap up or finish the current question.
+              Planned {activeSession.duration_minutes}-minute duration elapsed. Wrap up whenever ready.
             </span>
             <button
               type="button"
               onClick={handleEndInterview}
-              className="ml-3 shrink-0 rounded-lg bg-amber-700 px-3 py-1 font-semibold text-white hover:bg-amber-800"
+              className="ml-3 rounded bg-amber-400 px-2.5 py-1 text-[11px] font-semibold text-[#090909]"
             >
-              Finish Now
+              Finish
             </button>
           </div>
         )}
 
-        {/* Top Header Card */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center gap-3.5">
-            <div className="relative h-14 w-14 shrink-0">
-              <img
-                src="/images/ai-interviewer.png"
-                alt="AI Mock Interviewer"
-                className="h-14 w-14 rounded-2xl border border-indigo-200 object-cover shadow"
-              />
+        {/* Session Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#262626] bg-[#141414] px-4 py-3">
+          <div>
+            <div className="flex items-center gap-2">
               <span
-                className={`absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-white ${
-                  isPaused ? 'bg-amber-400' : 'bg-emerald-400'
+                className={`h-2 w-2 rounded-full ${
+                  isPaused ? 'bg-amber-400' : 'bg-[#D4FF72]'
                 }`}
               />
+              <h1 className="text-sm font-semibold text-[#F5F5F5]">
+                {activeSession.target_role}
+              </h1>
+              {currentQuestion?.is_follow_up && (
+                <span className="rounded border border-[#D4FF72]/40 bg-[#D4FF72]/10 px-2 py-0.5 text-[10px] font-medium text-[#D4FF72]">
+                  Follow-Up
+                </span>
+              )}
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-bold text-slate-900">AI Mock Interviewer</h1>
-                {currentQuestion?.is_follow_up && (
-                  <span className="rounded-full bg-purple-100 px-2 py-0.5 text-xs font-semibold text-purple-700">
-                    Adaptive Follow-Up
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-slate-500">
-                {activeSession.target_role} • Mode:{' '}
-                <span className="capitalize">{activeSession.mode.replace('_', ' ')}</span>
-              </p>
-            </div>
+            <p className="mt-0.5 text-[11px] capitalize text-[#858585]">
+              {activeSession.mode.replace('_', ' ')} ·{' '}
+              {currentQuestion?.difficulty || activeSession.difficulty}
+            </p>
           </div>
 
-          <div className="flex items-center gap-3">
-            <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold capitalize text-slate-700">
-              {currentQuestion?.difficulty || activeSession.difficulty}
-            </span>
-            <div
-              className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 font-mono text-xs font-semibold text-white ${
-                timeExceeded ? 'bg-rose-700' : 'bg-slate-900'
-              }`}
-            >
-              <Clock className="h-3.5 w-3.5 text-indigo-300" />
-              {formatTime(timer.elapsedSeconds)} / {activeSession.duration_minutes}:00
-            </div>
+          <div
+            className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-xs ${
+              timeExceeded
+                ? 'border-rose-500/40 bg-rose-500/10 text-rose-300'
+                : 'border-[#262626] bg-[#0D0D0D] text-[#F5F5F5]'
+            }`}
+          >
+            <Clock className="h-3.5 w-3.5 text-[#858585]" />
+            {formatTime(timer.elapsedSeconds)} / {activeSession.duration_minutes}:00
           </div>
         </div>
 
         {/* Question Card */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="rounded-xl border border-[#262626] bg-[#141414] p-5">
           <div className="mb-3 flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-indigo-600">
+            <span className="font-mono text-[11px] uppercase tracking-wider text-[#D4FF72]">
               Question {currentQuestion?.question_number || 1} of {totalQuestions}
             </span>
             {speechSynthesisSupported && currentQuestion?.question_text && (
               <button
                 type="button"
                 onClick={speakQuestion}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#262626] bg-[#111111] px-2.5 py-1 text-[11px] font-medium text-[#A1A1AA] hover:text-[#F5F5F5]"
               >
                 <Volume2 className="h-3.5 w-3.5" /> Read Aloud
               </button>
             )}
           </div>
 
-          <p className="text-lg font-medium leading-relaxed text-slate-900">
+          <p className="text-[15px] font-medium leading-relaxed text-[#F5F5F5]">
             {currentQuestion?.question_text}
           </p>
 
           {currentQuestion?.retrieved_sections?.length > 0 && (
-            <div className="mt-4 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-              <span>RAG Context Used:</span>
+            <div className="mt-4 flex flex-wrap items-center gap-1.5 text-[11px] text-[#858585]">
+              <span>Context:</span>
               {currentQuestion.retrieved_sections.map((sec) => (
                 <span
                   key={sec}
-                  className="rounded-md bg-indigo-50 px-2 py-0.5 font-medium text-indigo-700"
+                  className="rounded border border-[#262626] bg-[#111111] px-2 py-0.5 text-[#A1A1AA]"
                 >
                   {sec.replace('_', ' ')}
                 </span>
@@ -395,14 +373,14 @@ export default function InterviewRoomPage() {
           )}
         </div>
 
-        {/* Answer Input Section */}
+        {/* Answer Editor */}
         {!evaluationResult && (
           <form
             onSubmit={handleSubmitAnswer}
-            className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+            className="space-y-3 rounded-xl border border-[#262626] bg-[#141414] p-5"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="text-sm font-semibold text-slate-800">Your Answer</label>
+              <label className="text-xs font-medium text-[#A1A1AA]">Your Response</label>
               {micSupported && (
                 <div className="flex flex-wrap items-center gap-2">
                   {micDevices.length > 1 && (
@@ -410,8 +388,7 @@ export default function InterviewRoomPage() {
                       value={selectedMicId}
                       onChange={(e) => setSelectedMicId(e.target.value)}
                       disabled={isRecording || transcribing}
-                      className="max-w-[190px] rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700"
-                      title="Select microphone input"
+                      className="max-w-[180px] rounded-md border border-[#262626] bg-[#0D0D0D] px-2 py-1 text-[11px] text-[#A1A1AA]"
                     >
                       {micDevices.map((d) => (
                         <option key={d.deviceId} value={d.deviceId}>
@@ -424,15 +401,15 @@ export default function InterviewRoomPage() {
                     type="button"
                     onClick={toggleVoiceInput}
                     disabled={isPaused || transcribing}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                    className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition ${
                       isRecording
-                        ? 'bg-rose-600 text-white'
-                        : 'border border-slate-200 text-slate-700 hover:bg-slate-50'
+                        ? 'border-rose-500/50 bg-rose-500/20 text-rose-300'
+                        : 'border-[#262626] bg-[#111111] text-[#A1A1AA] hover:text-[#F5F5F5]'
                     }`}
                   >
                     {isRecording ? (
                       <>
-                        <MicOff className="h-3.5 w-3.5" /> Stop & Transcribe ({recordingSeconds}s)
+                        <MicOff className="h-3.5 w-3.5" /> Stop ({recordingSeconds}s)
                       </>
                     ) : transcribing ? (
                       <>
@@ -449,19 +426,19 @@ export default function InterviewRoomPage() {
             </div>
 
             {isRecording && (
-              <div className="flex items-center gap-2.5 rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700">
-                <span className="h-2 w-2 rounded-full bg-rose-600 animate-ping" />
-                <span className="font-semibold">Listening...</span>
-                <div className="h-2 flex-1 overflow-hidden rounded-full bg-rose-200">
+              <div className="flex items-center gap-2.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs text-rose-300">
+                <span className="h-2 w-2 rounded-full bg-rose-400" />
+                <span>Listening</span>
+                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#262626]">
                   <div
-                    className="h-full rounded-full bg-rose-600 transition-all duration-75"
+                    className="h-full rounded-full bg-rose-400 transition-all duration-75"
                     style={{ width: `${Math.max(5, micLevel)}%` }}
                   />
                 </div>
               </div>
             )}
 
-            {voiceNotice && <p className="text-xs text-amber-700">{voiceNotice}</p>}
+            {voiceNotice && <p className="text-xs text-amber-300">{voiceNotice}</p>}
 
             <textarea
               rows={6}
@@ -473,60 +450,66 @@ export default function InterviewRoomPage() {
               }}
               placeholder={
                 isPaused
-                  ? 'Session is paused. Click Resume Interview in the sidebar to continue.'
-                  : 'Explain your reasoning clearly with concrete architecture, examples, and trade-offs...'
+                  ? 'Session paused. Resume from the sidebar to continue.'
+                  : 'Structure your answer clearly with concrete technical details and trade-offs...'
               }
-              className="w-full rounded-xl border border-slate-300 p-4 text-sm leading-relaxed focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 disabled:bg-slate-100"
+              className="w-full rounded-lg border border-[#262626] bg-[#0D0D0D] p-3.5 text-sm leading-relaxed text-[#F5F5F5] placeholder-[#52525B] focus:border-[#D4FF72]/70 focus:outline-none disabled:opacity-50"
             />
 
             <div className="flex justify-end">
               <button
                 type="submit"
                 disabled={submitting || isPaused || transcribing || !answerText.trim()}
-                className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-lg bg-[#D4FF72] px-5 py-2 text-xs font-semibold text-[#090909] hover:bg-[#c5f55b] disabled:opacity-50"
               >
-                <Send className="h-4 w-4" />
-                {submitting ? 'Evaluating Answer...' : 'Submit Answer'}
+                <Send className="h-3.5 w-3.5" />
+                {submitting ? 'Evaluating...' : 'Submit Answer'}
               </button>
             </div>
           </form>
         )}
 
-        {/* Evaluation Feedback Card (shown ONLY after answer submission) */}
+        {/* Evaluation Feedback (shown only after answer submission) */}
         {evaluationResult && (
-          <div className="space-y-4 rounded-2xl border border-indigo-200 bg-white p-6 shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div className="space-y-4 rounded-xl border border-[#262626] bg-[#141414] p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#262626] pb-3">
               <div className="flex items-center gap-2">
-                <Sparkles className="h-5 w-5 text-indigo-600" />
-                <h2 className="text-lg font-bold text-slate-900">AI Answer Evaluation</h2>
-                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold capitalize text-slate-700">
+                <h2 className="text-sm font-semibold text-[#F5F5F5]">Answer Feedback</h2>
+                <span className="rounded border border-[#262626] bg-[#111111] px-2 py-0.5 text-[11px] capitalize text-[#A1A1AA]">
                   {evaluationResult.verdict?.replaceAll('_', ' ')}
                 </span>
               </div>
-              <div className="rounded-xl bg-indigo-600 px-3.5 py-1.5 text-sm font-bold text-white">
+              <span className="rounded-md bg-[#D4FF72]/15 px-2.5 py-1 font-mono text-xs font-semibold text-[#D4FF72]">
                 {evaluationResult.score} / 10
-              </div>
+              </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
               {[
                 ['Technical', evaluationResult.technical_accuracy],
                 ['Conceptual', evaluationResult.conceptual_understanding],
                 ['Communication', evaluationResult.communication],
                 ['Depth', evaluationResult.depth],
               ].map(([label, val]) => (
-                <div key={label} className="rounded-xl bg-slate-50 p-3 text-center">
-                  <p className="text-xs text-slate-500">{label}</p>
-                  <p className="text-lg font-bold text-slate-900">{val}/10</p>
+                <div
+                  key={label}
+                  className="rounded-lg border border-[#262626] bg-[#111111] p-2.5 text-center"
+                >
+                  <p className="text-[11px] text-[#858585]">{label}</p>
+                  <p className="mt-0.5 font-mono text-sm font-semibold text-[#F5F5F5]">
+                    {val}/10
+                  </p>
                 </div>
               ))}
             </div>
 
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               {evaluationResult.strengths?.length > 0 && (
-                <div className="rounded-xl bg-emerald-50 p-4">
-                  <h3 className="text-xs font-bold uppercase text-emerald-800">Strengths</h3>
-                  <ul className="mt-1.5 list-disc pl-4 text-sm text-emerald-900 space-y-1">
+                <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3.5">
+                  <h3 className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300">
+                    Strengths
+                  </h3>
+                  <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs text-[#A1A1AA]">
                     {evaluationResult.strengths.map((s, i) => (
                       <li key={i}>{s}</li>
                     ))}
@@ -535,11 +518,11 @@ export default function InterviewRoomPage() {
               )}
 
               {evaluationResult.suggestions?.length > 0 && (
-                <div className="rounded-xl bg-amber-50 p-4">
-                  <h3 className="text-xs font-bold uppercase text-amber-800">
-                    Suggestions to Improve
+                <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-3.5">
+                  <h3 className="text-[11px] font-semibold uppercase tracking-wider text-amber-300">
+                    Areas to Improve
                   </h3>
-                  <ul className="mt-1.5 list-disc pl-4 text-sm text-amber-900 space-y-1">
+                  <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs text-[#A1A1AA]">
                     {evaluationResult.suggestions.map((s, i) => (
                       <li key={i}>{s}</li>
                     ))}
@@ -548,48 +531,39 @@ export default function InterviewRoomPage() {
               )}
             </div>
 
-            {evaluationResult.missing_points?.length > 0 && (
-              <div>
-                <h3 className="text-xs font-bold uppercase text-slate-600">Missing Points</h3>
-                <ul className="mt-1 list-disc pl-5 text-sm text-slate-700 space-y-0.5">
-                  {evaluationResult.missing_points.map((m, i) => (
-                    <li key={i}>{m}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
             {evaluationResult.ideal_answer && (
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                <h3 className="text-xs font-bold uppercase text-slate-700">
-                  Reference / Ideal Answer
+              <div className="rounded-lg border border-[#262626] bg-[#111111] p-3.5">
+                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#858585]">
+                  Reference Answer Guide
                 </h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-slate-700">
+                <p className="mt-1.5 text-xs leading-relaxed text-[#A1A1AA]">
                   {evaluationResult.ideal_answer}
                 </p>
               </div>
             )}
 
-            <p className="text-xs text-slate-400">{evaluationResult.disclaimer}</p>
+            <p className="text-[11px] text-[#52525B]">{evaluationResult.disclaimer}</p>
 
-            <div className="flex justify-end gap-3 pt-2">
+            <div className="flex justify-end pt-1">
               {hasMoreQuestions ? (
                 <button
+                  type="button"
                   onClick={handleNextQuestion}
                   disabled={loading}
-                  className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#D4FF72] px-4 py-2 text-xs font-semibold text-[#090909] hover:bg-[#c5f55b] disabled:opacity-60"
                 >
-                  {loading ? 'Generating Next Question...' : 'Continue to Next Question'}
-                  <ArrowRight className="h-4 w-4" />
+                  {loading ? 'Loading Next...' : 'Next Question'}
+                  <ArrowRight className="h-3.5 w-3.5" />
                 </button>
               ) : (
                 <button
+                  type="button"
                   onClick={handleEndInterview}
                   disabled={loading}
-                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#D4FF72] px-4 py-2 text-xs font-semibold text-[#090909] hover:bg-[#c5f55b]"
                 >
-                  <CheckCircle2 className="h-4 w-4" />
-                  Finish & Generate Performance Report
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  Finish &amp; View Report
                 </button>
               )}
             </div>
@@ -597,75 +571,75 @@ export default function InterviewRoomPage() {
         )}
       </div>
 
-      {/* RIGHT SIDEBAR */}
-      <aside className="space-y-5">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
-          <h2 className="text-sm font-bold uppercase tracking-wide text-slate-700">
-            Interview Progress
+      {/* Right Sidebar */}
+      <aside className="space-y-4 lg:col-span-4">
+        <div className="space-y-4 rounded-xl border border-[#262626] bg-[#141414] p-5">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-[#A1A1AA]">
+            Session Progress
           </h2>
 
           <div>
-            <div className="mb-1 flex justify-between text-xs font-semibold text-slate-600">
-              <span>Completed</span>
+            <div className="mb-1.5 flex justify-between font-mono text-xs text-[#A1A1AA]">
+              <span>Answered</span>
               <span>
                 {questionsAnswered} / {totalQuestions} ({progress.percent}%)
               </span>
             </div>
-            <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#262626]">
               <div
-                className="h-full rounded-full bg-indigo-600 transition-all"
+                className="h-full rounded-full bg-[#D4FF72] transition-all"
                 style={{ width: `${progress.percent}%` }}
               />
             </div>
           </div>
 
-          <div className="space-y-2.5 border-t border-slate-100 pt-3 text-sm">
+          <div className="space-y-2 border-t border-[#262626] pt-3 text-xs">
             <div className="flex justify-between">
-              <span className="text-slate-500">Current Topic</span>
-              <span className="font-semibold text-slate-900 text-right max-w-[160px] truncate">
+              <span className="text-[#858585]">Topic</span>
+              <span className="max-w-[170px] truncate font-medium text-[#F5F5F5]">
                 {currentQuestion?.topic || activeSession.current_topic}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">Remaining Questions</span>
-              <span className="font-semibold text-slate-900">{remainingQuestions}</span>
+              <span className="text-[#858585]">Remaining</span>
+              <span className="font-mono text-[#F5F5F5]">{remainingQuestions}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">Resume</span>
-              <span className="font-semibold text-slate-900 text-right max-w-[160px] truncate">
+              <span className="text-[#858585]">Resume</span>
+              <span className="max-w-[170px] truncate text-[#A1A1AA]">
                 {activeSession.resume_title}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">Running Score</span>
-              <span className="font-semibold text-indigo-700">
+              <span className="text-[#858585]">Running Score</span>
+              <span className="font-mono font-semibold text-[#D4FF72]">
                 {Number(activeSession.overall_score || 0).toFixed(1)} / 10
               </span>
             </div>
           </div>
 
-          <div className="space-y-2 border-t border-slate-100 pt-4">
+          <div className="space-y-2 border-t border-[#262626] pt-3">
             <button
               type="button"
               onClick={handlePauseToggle}
-              className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#262626] bg-[#111111] py-2 text-xs font-medium text-[#F5F5F5] hover:border-[#363636]"
             >
               {isPaused ? (
                 <>
-                  <Play className="h-4 w-4 text-emerald-600" /> Resume Interview
+                  <Play className="h-3.5 w-3.5 text-[#D4FF72]" /> Resume Session
                 </>
               ) : (
                 <>
-                  <Pause className="h-4 w-4 text-amber-600" /> Pause Interview
+                  <Pause className="h-3.5 w-3.5 text-amber-400" /> Pause Session
                 </>
               )}
             </button>
             <button
               type="button"
               onClick={handleEndInterview}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-rose-50 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-100"
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 py-2 text-xs font-medium text-rose-300 hover:bg-rose-500/20"
             >
-              <Flag className="h-4 w-4" /> End Interview & View Report
+              <Flag className="h-3.5 w-3.5" /> End Interview
             </button>
           </div>
         </div>

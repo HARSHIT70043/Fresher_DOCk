@@ -35,6 +35,17 @@ export const loginUser = createAsyncThunk(
   }
 );
 
+export const updateUserProfile = createAsyncThunk(
+  'auth/updateProfile',
+  async (payload, { rejectWithValue }) => {
+    try {
+      return await authService.updateProfile(payload);
+    } catch (err) {
+      return rejectWithValue(extractErrorMessage(err, 'Failed to update profile'));
+    }
+  }
+);
+
 export const logoutUser = createAsyncThunk('auth/logout', async () => {
   await authService.logout();
   return null;
@@ -47,6 +58,7 @@ const authSlice = createSlice({
     isAuthenticated: false,
     initializing: true,
     loading: false,
+    savingProfile: false,
     error: null,
   },
   reducers: {
@@ -93,6 +105,18 @@ const authSlice = createSlice({
       })
       .addCase(loginUser.rejected, (state, action) => {
         state.loading = false;
+        state.error = action.payload;
+      })
+      .addCase(updateUserProfile.pending, (state) => {
+        state.savingProfile = true;
+        state.error = null;
+      })
+      .addCase(updateUserProfile.fulfilled, (state, action) => {
+        state.savingProfile = false;
+        state.user = action.payload;
+      })
+      .addCase(updateUserProfile.rejected, (state, action) => {
+        state.savingProfile = false;
         state.error = action.payload;
       })
       .addCase(logoutUser.fulfilled, (state) => {

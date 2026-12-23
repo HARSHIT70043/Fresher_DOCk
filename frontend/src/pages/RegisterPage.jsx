@@ -2,24 +2,15 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, Navigate } from 'react-router-dom';
-import {
-  ArrowRight,
-  Briefcase,
-  CheckCircle2,
-  Eye,
-  EyeOff,
-  Loader2,
-  Lock,
-  Mail,
-  Mic,
-  Sparkles,
-  TrendingUp,
-  User,
-} from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { clearAuthError, registerUser } from '../store/authSlice';
+import Logo from '../components/Logo';
+import ProductPreviewFrame from '../components/ProductPreviewFrame';
+import { useToast } from '../components/ToastProvider';
 
 export default function RegisterPage() {
   const dispatch = useDispatch();
+  const { showToast } = useToast();
   const { isAuthenticated, loading, error } = useSelector((state) => state.auth);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -39,208 +30,187 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-slate-950 px-4 py-10">
-      <div
-        className="pointer-events-none absolute inset-0 opacity-20"
-        style={{
-          backgroundImage:
-            'radial-gradient(circle at 1px 1px, rgba(148,163,184,0.35) 1px, transparent 0)',
-          backgroundSize: '28px 28px',
-        }}
-      />
-      <div className="animate-blob-drift pointer-events-none absolute -left-32 -top-28 h-[420px] w-[420px] rounded-full bg-indigo-600/30 blur-3xl" />
-      <div className="animate-blob-drift-reverse pointer-events-none absolute -bottom-32 -right-28 h-[420px] w-[420px] rounded-full bg-emerald-500/20 blur-3xl" />
+    <div className="min-h-screen bg-[#090909] text-[#F5F5F5]">
+      <div className="mx-auto grid min-h-screen max-w-6xl grid-cols-1 lg:grid-cols-12">
+        {/* Left Registration Column */}
+        <div className="flex flex-col justify-between px-6 py-8 sm:px-10 lg:col-span-5 lg:border-r lg:border-[#262626] lg:py-10">
+          <div className="flex items-center justify-between">
+            <Link to="/">
+              <Logo />
+            </Link>
+            <Link
+              to="/"
+              className="text-xs font-medium text-[#858585] transition hover:text-[#F5F5F5]"
+            >
+              Back to site
+            </Link>
+          </div>
 
-      <div className="relative z-10 grid w-full max-w-5xl overflow-hidden rounded-3xl border border-white/15 bg-white/95 shadow-[0_30px_90px_-15px_rgba(79,70,229,0.5)] backdrop-blur-xl lg:grid-cols-12">
-        <div className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-indigo-950 via-slate-900 to-indigo-900 p-10 text-white lg:col-span-6 lg:flex">
-          <div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-indigo-400/30 bg-indigo-500/15 px-3.5 py-1 text-xs font-semibold text-indigo-200">
-              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
-              Your AI Career Copilot
-            </div>
-            <h2 className="mt-5 text-3xl font-extrabold leading-tight tracking-tight">
-              Turn your resume into
-              <span className="block bg-gradient-to-r from-indigo-300 via-violet-200 to-emerald-300 bg-clip-text text-transparent">
-                interview offers.
-              </span>
-            </h2>
-            <p className="mt-3 text-sm leading-relaxed text-slate-300">
-              Build ATS resumes, scan live jobs, track applications, and run personalized AI mock interviews grounded in your projects.
+          <div className="my-auto py-8">
+            <h1 className="text-2xl font-semibold tracking-tight text-[#F5F5F5]">
+              Create your FresherDock account
+            </h1>
+            <p className="mt-1.5 text-[13px] text-[#858585]">
+              Set up your career profile to discover jobs and prepare for interviews.
             </p>
-          </div>
 
-          <div className="relative my-7">
-            <div className="relative overflow-hidden rounded-2xl border border-white/15 bg-white/10 p-2 shadow-2xl backdrop-blur">
-              <img
-                src="/images/job-seeker-hero.png"
-                alt="Job seeker preparing resume and searching jobs"
-                className="h-56 w-full rounded-xl object-cover"
-              />
-              <div className="animate-scan-beam pointer-events-none absolute inset-x-2 top-0 h-16 bg-gradient-to-b from-transparent via-indigo-400/20 to-transparent" />
+            {error && (
+              <div className="mt-5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-[13px] text-rose-300">
+                {error}
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() =>
+                showToast(
+                  'Google OAuth is not configured in this environment. Register with email below.',
+                  'info'
+                )
+              }
+              className="mt-6 flex w-full items-center justify-center gap-2.5 rounded-lg border border-[#262626] bg-[#141414] px-4 py-2.5 text-[13px] font-medium text-[#F5F5F5] transition hover:border-[#363636] hover:bg-[#1A1A1A]"
+            >
+              <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="#EA4335"
+                  d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.8-5.5 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.2.8 3.9 1.5l2.7-2.6C16.9 3.2 14.7 2.2 12 2.2 6.6 2.2 2.2 6.6 2.2 12s4.4 9.8 9.8 9.8c5.7 0 9.4-4 9.4-9.6 0-.6-.1-1.1-.2-1.6H12z"
+                />
+              </svg>
+              Continue with Google
+            </button>
+
+            <div className="my-5 flex items-center gap-3">
+              <div className="h-px flex-1 bg-[#262626]" />
+              <span className="font-mono text-[11px] uppercase text-[#858585]">or</span>
+              <div className="h-px flex-1 bg-[#262626]" />
             </div>
 
-            <div className="animate-float-slow absolute -right-3 -top-4 flex items-center gap-2 rounded-2xl border border-emerald-400/30 bg-slate-900/90 px-3.5 py-2 text-xs font-semibold text-white shadow-xl backdrop-blur">
-              <TrendingUp className="h-4 w-4 text-emerald-400" />
-              <span>AI ATS Analyzer</span>
-            </div>
-
-            <div className="animate-float-delayed absolute -bottom-3 -left-3 flex items-center gap-2 rounded-2xl border border-indigo-400/30 bg-slate-900/90 px-3.5 py-2 text-xs font-semibold text-white shadow-xl backdrop-blur">
-              <Mic className="h-4 w-4 text-indigo-300" />
-              <span>5 Interview Modes</span>
-            </div>
-          </div>
-
-          <ul className="space-y-2 text-xs text-slate-300">
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-              Resume Builder, PDF/DOCX Upload & AI ATS Analyzer
-            </li>
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-              Pinecone RAG + Groq Adaptive Interviews
-            </li>
-          </ul>
-        </div>
-
-        <div className="flex flex-col justify-center bg-white p-8 sm:p-12 lg:col-span-6">
-          <div className="animate-fade-up mb-7 flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-lg shadow-indigo-500/30 transition-transform duration-300 hover:scale-105">
-              <Sparkles className="h-6 w-6" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
-                Create Account
-              </h1>
-              <p className="text-xs font-medium text-slate-500">
-                Start your AI-powered job search & interview prep
-              </p>
-            </div>
-          </div>
-
-          {error && (
-            <div className="animate-fade-up mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
-              {error}
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <div className="animate-fade-up" style={{ animationDelay: '70ms' }}>
-              <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-600">
-                Full Name
-              </label>
-              <div className="group relative">
-                <User className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-slate-400 transition-colors group-focus-within:text-indigo-600" />
+            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-[#A1A1AA]">
+                  Full Name
+                </label>
                 <input
                   type="text"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-10 pr-4 text-sm transition-all duration-200 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-500/15"
-                  placeholder="Alex Rivera"
-                  {...register('name', { required: 'Full name is required', minLength: 2 })}
+                  placeholder="Aarav Sharma"
+                  className="w-full rounded-lg border border-[#262626] bg-[#111111] px-3 py-2 text-sm text-[#F5F5F5] placeholder-[#52525B] transition focus:border-[#D4FF72]/70 focus:outline-none"
+                  {...register('name', {
+                    required: 'Full name is required',
+                    minLength: { value: 2, message: 'At least 2 characters' },
+                  })}
                 />
+                {errors.name && (
+                  <p className="mt-1 text-xs text-rose-400">{errors.name.message}</p>
+                )}
               </div>
-              {errors.name && (
-                <p className="mt-1 text-xs text-rose-600">{errors.name.message}</p>
-              )}
-            </div>
 
-            <div className="animate-fade-up" style={{ animationDelay: '130ms' }}>
-              <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-600">
-                Email
-              </label>
-              <div className="group relative">
-                <Mail className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-slate-400 transition-colors group-focus-within:text-indigo-600" />
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-[#A1A1AA]">
+                  Email
+                </label>
                 <input
                   type="email"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-10 pr-4 text-sm transition-all duration-200 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-500/15"
-                  placeholder="alex@example.com"
+                  autoComplete="email"
+                  placeholder="name@college.edu"
+                  className="w-full rounded-lg border border-[#262626] bg-[#111111] px-3 py-2 text-sm text-[#F5F5F5] placeholder-[#52525B] transition focus:border-[#D4FF72]/70 focus:outline-none"
                   {...register('email', { required: 'Email is required' })}
                 />
+                {errors.email && (
+                  <p className="mt-1 text-xs text-rose-400">{errors.email.message}</p>
+                )}
               </div>
-              {errors.email && (
-                <p className="mt-1 text-xs text-rose-600">{errors.email.message}</p>
-              )}
-            </div>
 
-            <div className="animate-fade-up" style={{ animationDelay: '190ms' }}>
-              <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-600">
-                Target Role
-              </label>
-              <div className="group relative">
-                <Briefcase className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-slate-400 transition-colors group-focus-within:text-indigo-600" />
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-[#A1A1AA]">
+                  Target Role
+                </label>
                 <input
                   type="text"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-10 pr-4 text-sm transition-all duration-200 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-500/15"
-                  placeholder="Full-Stack Software Engineer"
+                  placeholder="Software Engineer Intern / Fresher"
+                  className="w-full rounded-lg border border-[#262626] bg-[#111111] px-3 py-2 text-sm text-[#F5F5F5] placeholder-[#52525B] transition focus:border-[#D4FF72]/70 focus:outline-none"
                   {...register('target_role')}
                 />
               </div>
-            </div>
 
-            <div className="animate-fade-up" style={{ animationDelay: '250ms' }}>
-              <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-600">
-                Password
-              </label>
-              <div className="group relative">
-                <Lock className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-slate-400 transition-colors group-focus-within:text-indigo-600" />
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-10 pr-11 text-sm transition-all duration-200 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-500/15"
-                  placeholder="Minimum 8 characters"
-                  {...register('password', {
-                    required: 'Password is required',
-                    minLength: { value: 8, message: 'Must be at least 8 characters' },
-                  })}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-3 top-2.5 rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-                >
-                  {showPassword ? (
-                    <EyeOff className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
-                </button>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-[#A1A1AA]">
+                  Password
+                </label>
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    placeholder="Minimum 8 characters"
+                    className="w-full rounded-lg border border-[#262626] bg-[#111111] px-3 py-2 pr-10 text-sm text-[#F5F5F5] placeholder-[#52525B] transition focus:border-[#D4FF72]/70 focus:outline-none"
+                    {...register('password', {
+                      required: 'Password is required',
+                      minLength: { value: 8, message: 'Must be at least 8 characters' },
+                    })}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-2.5 top-2 rounded p-1 text-[#858585] hover:text-[#F5F5F5]"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+                {errors.password && (
+                  <p className="mt-1 text-xs text-rose-400">{errors.password.message}</p>
+                )}
               </div>
-              {errors.password && (
-                <p className="mt-1 text-xs text-rose-600">{errors.password.message}</p>
-              )}
-            </div>
 
-            <div className="animate-fade-up pt-1" style={{ animationDelay: '300ms' }}>
               <button
                 type="submit"
                 disabled={loading}
-                className="btn-shimmer group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-indigo-600 via-violet-600 to-indigo-600 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-500/30 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-indigo-500/40 active:translate-y-0 disabled:pointer-events-none disabled:opacity-60"
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#D4FF72] py-2.5 text-[13px] font-semibold text-[#090909] transition hover:bg-[#c5f55b] disabled:opacity-60"
               >
-                <span className="btn-shimmer-beam pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/30 to-transparent" />
                 {loading ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>Creating account...</span>
+                    Creating account...
                   </>
                 ) : (
                   <>
-                    <span>Create Account</span>
-                    <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
+                    Get Started
+                    <ArrowRight className="h-4 w-4" />
                   </>
                 )}
               </button>
-            </div>
-          </form>
+            </form>
 
-          <div
-            className="animate-fade-up mt-6 border-t border-slate-100 pt-5 text-center text-sm text-slate-600"
-            style={{ animationDelay: '360ms' }}
-          >
-            Already have an account?{' '}
-            <Link
-              to="/login"
-              className="font-bold text-indigo-600 transition hover:text-indigo-700 hover:underline"
-            >
-              Sign in
-            </Link>
+            <p className="mt-6 text-center text-[13px] text-[#858585]">
+              Already have an account?{' '}
+              <Link
+                to="/login"
+                className="font-medium text-[#F5F5F5] underline decoration-[#262626] underline-offset-4 hover:text-[#D4FF72]"
+              >
+                Sign in
+              </Link>
+            </p>
           </div>
+
+          <p className="text-[11px] text-[#858585]">
+            FresherDock · Built for students &amp; entry-level engineers
+          </p>
+        </div>
+
+        {/* Right Realistic Product Dashboard Preview */}
+        <div className="hidden flex-col justify-center bg-[#0D0D0D] px-10 py-12 lg:col-span-7 lg:flex">
+          <div className="mb-4">
+            <p className="font-mono text-[11px] uppercase tracking-wider text-[#858585]">
+              Inside FresherDock
+            </p>
+            <p className="mt-1 text-sm text-[#A1A1AA]">
+              One structured workspace for discovering opportunities, building resumes, and practicing interviews.
+            </p>
+          </div>
+          <ProductPreviewFrame />
         </div>
       </div>
     </div>

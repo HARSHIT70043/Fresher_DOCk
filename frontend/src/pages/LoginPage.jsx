@@ -1,48 +1,32 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, Navigate } from 'react-router-dom';
-import {
-  ArrowRight,
-  Briefcase,
-  CheckCircle2,
-  Eye,
-  EyeOff,
-  Loader2,
-  Lock,
-  Mail,
-  Mic,
-  Sparkles,
-  TrendingUp,
-} from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Loader2, X } from 'lucide-react';
 import { clearAuthError, loginUser } from '../store/authSlice';
-
-const LIVE_STATUS_MESSAGES = [
-  'Scanning live jobs across 5+ boards...',
-  'Indexing resume sections in Pinecone...',
-  'Generating adaptive Groq interview prompts...',
-  'Evaluating answers with 0–10 rubric...',
-];
+import authService from '../services/authService';
+import { extractErrorMessage } from '../services/api';
+import Logo from '../components/Logo';
+import ProductPreviewFrame from '../components/ProductPreviewFrame';
+import { useToast } from '../components/ToastProvider';
 
 export default function LoginPage() {
   const dispatch = useDispatch();
+  const { showToast } = useToast();
   const { isAuthenticated, loading, error } = useSelector((state) => state.auth);
   const [showPassword, setShowPassword] = useState(false);
-  const [statusIndex, setStatusIndex] = useState(0);
-  const [spotlight, setSpotlight] = useState({ x: 50, y: 50, active: false });
+
+  // Forgot password modal state
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotLoading, setForgotLoading] = useState(false);
+  const [forgotFeedback, setForgotFeedback] = useState({ type: '', text: '' });
 
   const {
     register,
     handleSubmit,
     formState: { errors },
   } = useForm();
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setStatusIndex((i) => (i + 1) % LIVE_STATUS_MESSAGES.length);
-    }, 3000);
-    return () => clearInterval(timer);
-  }, []);
 
   if (isAuthenticated) {
     return <Navigate to="/dashboard" replace />;
@@ -53,223 +37,252 @@ export default function LoginPage() {
     dispatch(loginUser(values));
   };
 
-  const handleCardMouseMove = (e) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width) * 100;
-    const y = ((e.clientY - rect.top) / rect.height) * 100;
-    setSpotlight({ x, y, active: true });
+  const handleGoogleContinue = () => {
+    showToast(
+      'Google OAuth is not configured in this environment. Sign in with email and password.',
+      'info'
+    );
+  };
+
+  const handleForgotSubmit = async (e) => {
+    e.preventDefault();
+    if (!forgotEmail.trim()) return;
+    setForgotLoading(true);
+    setForgotFeedback({ type: '', text: '' });
+    try {
+      const res = await authService.forgotPassword(forgotEmail.trim());
+      setForgotFeedback({
+        type: 'success',
+        text: res?.message || 'Reset instructions sent if the account exists.',
+      });
+    } catch (err) {
+      setForgotFeedback({
+        type: 'error',
+        text: extractErrorMessage(err, 'Unable to send password reset email.'),
+      });
+    } finally {
+      setForgotLoading(false);
+    }
   };
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-slate-950 px-4 py-10">
-      {/* Subtle animated grid pattern */}
-      <div
-        className="pointer-events-none absolute inset-0 opacity-20"
-        style={{
-          backgroundImage:
-            'radial-gradient(circle at 1px 1px, rgba(148,163,184,0.35) 1px, transparent 0)',
-          backgroundSize: '28px 28px',
-        }}
-      />
-
-      {/* Animated drifting aurora blobs */}
-      <div className="animate-blob-drift pointer-events-none absolute -left-32 -top-28 h-[420px] w-[420px] rounded-full bg-indigo-600/30 blur-3xl" />
-      <div className="animate-blob-drift-reverse pointer-events-none absolute -bottom-32 -right-28 h-[420px] w-[420px] rounded-full bg-emerald-500/20 blur-3xl" />
-      <div className="animate-float-slow pointer-events-none absolute left-1/2 top-10 h-48 w-48 -translate-x-1/2 rounded-full bg-violet-500/15 blur-3xl" />
-
-      <div
-        onMouseMove={handleCardMouseMove}
-        onMouseLeave={() => setSpotlight((s) => ({ ...s, active: false }))}
-        className="relative z-10 grid w-full max-w-5xl overflow-hidden rounded-3xl border border-white/15 bg-white/95 shadow-[0_30px_90px_-15px_rgba(79,70,229,0.5)] backdrop-blur-xl lg:grid-cols-12"
-      >
-        {/* Left Animated Showcase */}
-        <div className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-indigo-950 via-slate-900 to-indigo-900 p-10 text-white lg:col-span-6 lg:flex">
-          {/* Interactive spotlight following cursor */}
-          {spotlight.active && (
-            <div
-              className="pointer-events-none absolute inset-0 transition-opacity duration-300"
-              style={{
-                background: `radial-gradient(360px circle at ${spotlight.x}% ${spotlight.y}%, rgba(99,102,241,0.22), transparent 65%)`,
-              }}
-            />
-          )}
-
-          <div className="relative z-10">
-            <div className="inline-flex items-center gap-2 rounded-full border border-indigo-400/30 bg-indigo-500/15 px-3.5 py-1 text-xs font-semibold text-indigo-200">
-              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
-              Job Dock • AI Career Copilot
-            </div>
-
-            <h2 className="mt-5 text-3xl font-extrabold leading-tight tracking-tight text-white">
-              Discover jobs faster.
-              <span className="block bg-gradient-to-r from-indigo-300 via-violet-200 to-emerald-300 bg-clip-text text-transparent">
-                Ace every interview.
-              </span>
-            </h2>
-
-            {/* Animated rotating live status pill */}
-            <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/5 px-3.5 py-2 text-xs text-indigo-100 backdrop-blur">
-              <Sparkles className="h-3.5 w-3.5 shrink-0 text-emerald-400 animate-pulse" />
-              <span key={statusIndex} className="animate-fade-up font-medium">
-                {LIVE_STATUS_MESSAGES[statusIndex]}
-              </span>
-            </div>
+    <div className="min-h-screen bg-[#090909] text-[#F5F5F5]">
+      <div className="mx-auto grid min-h-screen max-w-6xl grid-cols-1 lg:grid-cols-12">
+        {/* Left Auth Column */}
+        <div className="flex flex-col justify-between px-6 py-8 sm:px-10 lg:col-span-5 lg:border-r lg:border-[#262626] lg:py-10">
+          <div className="flex items-center justify-between">
+            <Link to="/">
+              <Logo />
+            </Link>
+            <Link
+              to="/"
+              className="text-xs font-medium text-[#858585] transition hover:text-[#F5F5F5]"
+            >
+              Back to site
+            </Link>
           </div>
 
-          {/* Center Illustrated Hero with Floating Badges & Scan Beam */}
-          <div className="relative z-10 my-7">
-            <div className="relative overflow-hidden rounded-2xl border border-white/15 bg-white/10 p-2 shadow-2xl backdrop-blur">
-              <img
-                src="/images/job-seeker-hero.png"
-                alt="Candidate discovering jobs and preparing with AI"
-                className="h-56 w-full rounded-xl object-cover"
-              />
-              {/* Subtle vertical scan light sweep */}
-              <div className="animate-scan-beam pointer-events-none absolute inset-x-2 top-0 h-16 bg-gradient-to-b from-transparent via-indigo-400/20 to-transparent" />
+          <div className="my-auto py-8">
+            <h1 className="text-2xl font-semibold tracking-tight text-[#F5F5F5]">
+              Your next opportunity starts here.
+            </h1>
+            <p className="mt-1.5 text-[13px] text-[#858585]">
+              Sign in to manage your job search, resume, and interview prep.
+            </p>
+
+            {error && (
+              <div className="mt-5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-[13px] text-rose-300">
+                {error}
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={handleGoogleContinue}
+              className="mt-6 flex w-full items-center justify-center gap-2.5 rounded-lg border border-[#262626] bg-[#141414] px-4 py-2.5 text-[13px] font-medium text-[#F5F5F5] transition hover:border-[#363636] hover:bg-[#1A1A1A]"
+            >
+              <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="#EA4335"
+                  d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.8-5.5 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.2.8 3.9 1.5l2.7-2.6C16.9 3.2 14.7 2.2 12 2.2 6.6 2.2 2.2 6.6 2.2 12s4.4 9.8 9.8 9.8c5.7 0 9.4-4 9.4-9.6 0-.6-.1-1.1-.2-1.6H12z"
+                />
+              </svg>
+              Continue with Google
+            </button>
+
+            <div className="my-5 flex items-center gap-3">
+              <div className="h-px flex-1 bg-[#262626]" />
+              <span className="font-mono text-[11px] uppercase text-[#858585]">or</span>
+              <div className="h-px flex-1 bg-[#262626]" />
             </div>
 
-            {/* Floating animated metric pills */}
-            <div className="animate-float-slow absolute -right-3 -top-4 flex items-center gap-2 rounded-2xl border border-emerald-400/30 bg-slate-900/90 px-3.5 py-2 text-xs font-semibold text-white shadow-xl backdrop-blur">
-              <TrendingUp className="h-4 w-4 text-emerald-400" />
-              <span>94% ATS Match</span>
-            </div>
-
-            <div className="animate-float-delayed absolute -bottom-3 -left-3 flex items-center gap-2 rounded-2xl border border-indigo-400/30 bg-slate-900/90 px-3.5 py-2 text-xs font-semibold text-white shadow-xl backdrop-blur">
-              <Mic className="h-4 w-4 text-indigo-300" />
-              <span>Voice AI Mock Coach</span>
-            </div>
-          </div>
-
-          <div className="relative z-10 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-300">
-            <span className="inline-flex items-center gap-1.5">
-              <Briefcase className="h-3.5 w-3.5 text-indigo-300" />
-              5 Free Job Boards
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-              Pinecone Vector RAG
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-              Groq Whisper + LLM
-            </span>
-          </div>
-        </div>
-
-        {/* Right Form Panel */}
-        <div className="relative flex flex-col justify-center bg-white p-8 sm:p-12 lg:col-span-6">
-          <div
-            className="animate-fade-up mb-8 flex items-center gap-3"
-            style={{ animationDelay: '40ms' }}
-          >
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-lg shadow-indigo-500/30 transition-transform duration-300 hover:scale-105">
-              <Sparkles className="h-6 w-6" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
-                Welcome back
-              </h1>
-              <p className="text-xs font-medium text-slate-500">
-                Sign in to continue your career & interview prep
-              </p>
-            </div>
-          </div>
-
-          {error && (
-            <div className="animate-fade-up mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
-              {error}
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
-            <div className="animate-fade-up" style={{ animationDelay: '110ms' }}>
-              <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">
-                Email Address
-              </label>
-              <div className="group relative">
-                <Mail className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-slate-400 transition-colors group-focus-within:text-indigo-600" />
+            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-[#A1A1AA]">
+                  Email
+                </label>
                 <input
                   type="email"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-10 pr-4 text-sm text-slate-900 transition-all duration-200 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-500/15"
-                  placeholder="you@example.com"
+                  autoComplete="email"
+                  placeholder="name@college.edu"
+                  className="w-full rounded-lg border border-[#262626] bg-[#111111] px-3 py-2 text-sm text-[#F5F5F5] placeholder-[#52525B] transition focus:border-[#D4FF72]/70 focus:outline-none"
                   {...register('email', { required: 'Email is required' })}
                 />
+                {errors.email && (
+                  <p className="mt-1 text-xs text-rose-400">{errors.email.message}</p>
+                )}
               </div>
-              {errors.email && (
-                <p className="mt-1.5 text-xs font-medium text-rose-600">
-                  {errors.email.message}
-                </p>
-              )}
-            </div>
 
-            <div className="animate-fade-up" style={{ animationDelay: '180ms' }}>
-              <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">
-                Password
-              </label>
-              <div className="group relative">
-                <Lock className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-slate-400 transition-colors group-focus-within:text-indigo-600" />
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-10 pr-11 text-sm text-slate-900 transition-all duration-200 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-500/15"
-                  placeholder="Enter your password"
-                  {...register('password', { required: 'Password is required' })}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-3 top-2.5 rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
-                >
-                  {showPassword ? (
-                    <EyeOff className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
-                </button>
+              <div>
+                <div className="mb-1.5 flex items-center justify-between">
+                  <label className="block text-xs font-medium text-[#A1A1AA]">
+                    Password
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForgotOpen(true);
+                      setForgotFeedback({ type: '', text: '' });
+                    }}
+                    className="text-xs font-medium text-[#858585] transition hover:text-[#D4FF72]"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    placeholder="••••••••"
+                    className="w-full rounded-lg border border-[#262626] bg-[#111111] px-3 py-2 pr-10 text-sm text-[#F5F5F5] placeholder-[#52525B] transition focus:border-[#D4FF72]/70 focus:outline-none"
+                    {...register('password', { required: 'Password is required' })}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-2.5 top-2 rounded p-1 text-[#858585] hover:text-[#F5F5F5]"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+                {errors.password && (
+                  <p className="mt-1 text-xs text-rose-400">{errors.password.message}</p>
+                )}
               </div>
-              {errors.password && (
-                <p className="mt-1.5 text-xs font-medium text-rose-600">
-                  {errors.password.message}
-                </p>
-              )}
-            </div>
 
-            <div className="animate-fade-up pt-1" style={{ animationDelay: '250ms' }}>
               <button
                 type="submit"
                 disabled={loading}
-                className="btn-shimmer group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-indigo-600 via-violet-600 to-indigo-600 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-500/30 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-indigo-500/40 active:translate-y-0 disabled:pointer-events-none disabled:opacity-60"
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#D4FF72] py-2.5 text-[13px] font-semibold text-[#090909] transition hover:bg-[#c5f55b] disabled:opacity-60"
               >
-                <span className="btn-shimmer-beam pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/30 to-transparent" />
                 {loading ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>Signing in...</span>
+                    Signing in...
                   </>
                 ) : (
                   <>
-                    <span>Sign in to Workspace</span>
-                    <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
+                    Sign in
+                    <ArrowRight className="h-4 w-4" />
                   </>
                 )}
               </button>
-            </div>
-          </form>
+            </form>
 
-          <div
-            className="animate-fade-up mt-8 border-t border-slate-100 pt-6 text-center text-sm text-slate-600"
-            style={{ animationDelay: '320ms' }}
-          >
-            New to Job Dock?{' '}
-            <Link
-              to="/register"
-              className="font-bold text-indigo-600 transition hover:text-indigo-700 hover:underline"
-            >
-              Create a free account
-            </Link>
+            <p className="mt-6 text-center text-[13px] text-[#858585]">
+              Don&apos;t have an account?{' '}
+              <Link
+                to="/register"
+                className="font-medium text-[#F5F5F5] underline decoration-[#262626] underline-offset-4 hover:text-[#D4FF72]"
+              >
+                Sign up
+              </Link>
+            </p>
           </div>
+
+          <p className="text-[11px] text-[#858585]">
+            FresherDock · Career workspace for students &amp; graduates
+          </p>
+        </div>
+
+        {/* Right Realistic Product Dashboard Preview */}
+        <div className="hidden flex-col justify-center bg-[#0D0D0D] px-10 py-12 lg:col-span-7 lg:flex">
+          <div className="mb-4">
+            <p className="font-mono text-[11px] uppercase tracking-wider text-[#858585]">
+              Workspace Preview
+            </p>
+            <p className="mt-1 text-sm text-[#A1A1AA]">
+              Track live internships, edit your resume, and practice interviews from one dark workspace.
+            </p>
+          </div>
+          <ProductPreviewFrame />
         </div>
       </div>
+
+      {/* Forgot Password Modal */}
+      {forgotOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <div className="w-full max-w-md rounded-xl border border-[#262626] bg-[#141414] p-6">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold text-[#F5F5F5]">Reset password</h2>
+              <button
+                type="button"
+                onClick={() => setForgotOpen(false)}
+                className="rounded p-1 text-[#858585] hover:text-[#F5F5F5]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="mt-1.5 text-[13px] text-[#858585]">
+              Enter your registered email address to receive password reset instructions.
+            </p>
+
+            {forgotFeedback.text && (
+              <div
+                className={`mt-4 rounded-lg border px-3 py-2 text-xs ${
+                  forgotFeedback.type === 'error'
+                    ? 'border-rose-500/30 bg-rose-500/10 text-rose-300'
+                    : 'border-[#D4FF72]/40 bg-[#D4FF72]/10 text-[#D4FF72]'
+                }`}
+              >
+                {forgotFeedback.text}
+              </div>
+            )}
+
+            <form onSubmit={handleForgotSubmit} className="mt-4 space-y-4">
+              <input
+                type="email"
+                required
+                value={forgotEmail}
+                onChange={(e) => setForgotEmail(e.target.value)}
+                placeholder="name@college.edu"
+                className="w-full rounded-lg border border-[#262626] bg-[#0D0D0D] px-3 py-2 text-sm text-[#F5F5F5] placeholder-[#52525B] focus:border-[#D4FF72]/70 focus:outline-none"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setForgotOpen(false)}
+                  className="rounded-lg border border-[#262626] px-3.5 py-2 text-xs font-medium text-[#A1A1AA] hover:text-[#F5F5F5]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={forgotLoading}
+                  className="rounded-lg bg-[#D4FF72] px-4 py-2 text-xs font-semibold text-[#090909] hover:bg-[#c5f55b] disabled:opacity-60"
+                >
+                  {forgotLoading ? 'Sending...' : 'Send reset link'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

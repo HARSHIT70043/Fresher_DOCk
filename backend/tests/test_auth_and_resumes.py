@@ -72,3 +72,67 @@ def test_auth_resumes_jobs_and_applications_crud(fake_db):
     )
     assert app_update.status_code == 200
     assert app_update.json()["status"] == "interviewing"
+
+
+def test_profile_update_password_change_and_tracker_stages(fake_db):
+    app = create_app()
+    client = TestClient(app)
+
+    reg = client.post(
+        "/api/auth/register",
+        json={
+            "name": "Riya Verma",
+            "email": "riya@college.edu",
+            "password": "Password123!",
+            "target_role": "SDE Intern",
+        },
+    )
+    assert reg.status_code == 200
+
+    # Update profile & preferences
+    prof = client.put(
+        "/api/auth/profile",
+        json={
+            "college": "NIT Trichy",
+            "degree": "B.Tech CSE",
+            "graduation_year": "2026",
+            "skills": ["Python", "React", "SQL"],
+            "preferred_locations": ["Bengaluru", "Remote"],
+            "preferred_job_types": ["Internship", "Full-time"],
+            "email_alerts": False,
+        },
+    )
+    assert prof.status_code == 200
+    assert prof.json()["college"] == "NIT Trichy"
+    assert prof.json()["skills"] == ["Python", "React", "SQL"]
+    assert prof.json()["email_alerts"] is False
+
+    # Change password & re-login
+    cpw = client.post(
+        "/api/auth/change-password",
+        json={
+            "current_password": "Password123!",
+            "new_password": "NewPassword456!",
+        },
+    )
+    assert cpw.status_code == 200
+
+    client.post("/api/auth/logout")
+    relogin = client.post(
+        "/api/auth/login",
+        json={"email": "riya@college.edu", "password": "NewPassword456!"},
+    )
+    assert relogin.status_code == 200
+
+    # Create application & move across new FresherDock stages
+    created = client.post(
+        "/api/applications",
+        json={"company": "Razorpay", "role": "Backend Intern", "status": "applied"},
+    )
+    assert created.status_code == 200
+    app_id = created.json()["id"]
+
+    for stage in ("under_review", "assessment", "interviewing", "offer"):
+        upd = client.put(f"/api/applications/{app_id}", json={"status": stage})
+        assert upd.status_code == 200
+        assert upd.json()["status"] == stage
